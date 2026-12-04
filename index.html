@@ -518,12 +518,30 @@
         .catch(function(e){ clearTimeout(timer); reject(e); });
     });
   }
+  function isDirectMedia(url){
+    return /\.(mp4|m3u8|mov|webm|jpg|jpeg|png|webp|gif)(\?|$)/i.test(url) ||
+      /upos-|upgcxcode|kwaicdn|douyinvod|snssdk|xhscdn/.test(url);
+  }
   function parseLink(text){
     var url = extractUrl(text);
     if(!url) return Promise.reject(new Error('没有找到有效链接，请检查粘贴内容'));
     // B站接口对无 www 的域名识别不稳定，统一规范化
     url = url.replace('https://bilibili.com/','https://www.bilibili.com/')
              .replace('http://bilibili.com/','https://www.bilibili.com/');
+    // 已是无水印直链：直接构造结果，不再走解析接口
+    if(isDirectMedia(url)){
+      var plat = detectPlatform(url) || {name:'视频直链',color:'#888'};
+      var isVideo = !/\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(url);
+      return Promise.resolve({
+        platform: plat,
+        title: '视频直链（无需解析）',
+        desc: '你粘贴的已是媒体直链，本身即为无水印地址，可直接下载或复制。',
+        author: '', avatar: '', cover: '',
+        videos: isVideo ? [{url:url,label:'原始画质',size:0}] : [],
+        images: isVideo ? [] : [url],
+        live: [], music: null, parts: [], type: isVideo ? 'video' : 'image'
+      });
+    }
     var p = detectPlatform(url);
     if(!p) return Promise.reject(new Error('暂时只支持小红书、抖音、快手和 B站'));
     var chain = p.endpoints.slice();
@@ -618,7 +636,8 @@
   function renderHistory(){
     $('historyBox').style.display = state.history.length ? '' : 'none';
     $('histList').innerHTML = state.history.map(function(h,i){
-      return '<div class="hist" data-h="'+i+'"><img src="'+escapeAttr(h.cover || 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E')+'" alt=""><p>'+escapeHTML(h.title)+'</p></div>';
+      var ph = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="132" height="76"%3E%3Crect width="132" height="76" fill="%23eef0f6"/%3E%3Ctext x="66" y="44" text-anchor="middle" font-size="24" fill="%23aab0c0"%3E%E2%96%B2%3C/text%3E%3C/svg%3E';
+      return '<div class="hist" data-h="'+i+'"><img src="'+escapeAttr(h.cover || ph)+'" alt="" onerror="this.src=\''+ph+'\'"><p>'+escapeHTML(h.title)+'</p></div>';
     }).join('');
   }
 
