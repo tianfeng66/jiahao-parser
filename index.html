@@ -377,8 +377,16 @@
     clearTimeout(t._timer); t._timer = setTimeout(function(){ t.classList.remove('show'); }, 2600);
   }
   function extractUrl(text){
-    var m = String(text||'').match(/https?:\/\/[^\s，。、"'<>）)]+/);
-    return m ? m[0].replace(/[.,;:!?]+$/,'') : '';
+    var s = String(text||'');
+    var m = s.match(/https?:\/\/[^\s，。、"'<>）)]+/);
+    if(m) return m[0].replace(/[.,;:!?]+$/,'');
+    // 兼容不带协议的裸链接，如 bilibili.com/video/xxx、v.douyin.com/xxx
+    m = s.match(/(?:[a-z0-9-]+\.)+(?:com|cn|tv|me|cc|io|co|net|org)\/[^\s，。、"'<>）)]+/i);
+    if(m){
+      var u = 'https://' + m[0].replace(/[.,;:!?]+$/,'');
+      return u.replace('https://bilibili.com/','https://www.bilibili.com/');
+    }
+    return '';
   }
   function detectPlatform(text){
     for(var i=0;i<PLATFORMS.length;i++){ if(PLATFORMS[i].re.test(text)) return PLATFORMS[i]; }
@@ -513,6 +521,9 @@
   function parseLink(text){
     var url = extractUrl(text);
     if(!url) return Promise.reject(new Error('没有找到有效链接，请检查粘贴内容'));
+    // B站接口对无 www 的域名识别不稳定，统一规范化
+    url = url.replace('https://bilibili.com/','https://www.bilibili.com/')
+             .replace('http://bilibili.com/','https://www.bilibili.com/');
     var p = detectPlatform(url);
     if(!p) return Promise.reject(new Error('暂时只支持小红书、抖音、快手和 B站'));
     var chain = p.endpoints.slice();
